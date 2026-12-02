@@ -76,7 +76,7 @@ export function useTickets() {
   const devolver = async (lote) => {
     const rango = tramo(lote);
     if (!rango) return;
-    const motivo = window.prompt('Motivo de la devolución (por ejemplo: fin de la feria, cobrador de baja):');
+    const motivo = window.prompt('Motivo de la devolución (por ejemplo: fin de la feria, cobrador de baja). Los tickets vuelven a la oficina y se pueden asignar de nuevo con «Asignar un lote»:');
     if (motivo !== null) await ejecutar(() => enviar(`${apiBase}/tickets/lotes/${lote.id}/devolver`, { ...rango, motivo }));
   };
 

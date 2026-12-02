@@ -106,6 +106,53 @@ test('asignar, cruzar, reasignar y devolver lotes', async () => {
   }
 });
 
+// 01/12/2026: un ticket devuelto quedaba bloqueado para siempre: al asignar de nuevo su rango, «se cruza con el lote».
+test('los tickets devueltos se vuelven a asignar con su mismo número', async () => {
+  const db = await initializeDatabase();
+  const ana = await nuevoCobrador();
+  const beto = await nuevoCobrador();
+  const lote = await asignarLote(db, { serie: 'S3', numero_desde: 9501, numero_hasta: 9510, cobrador_id: ana.id }, { usuarioId: 1, audit: AUDIT });
+  const { merchant } = await comerciante(db);
+  await cobro(db, ana.id, merchant.id, 3, [{ serie: 'S3', numero: 9501 }]);
+  await devolverTickets(db, lote.id, { numero_desde: 9506, numero_hasta: 9510, motivo: 'Fin de la feria' }, { usuarioId: 1, audit: AUDIT });
+
+  // Un usado o un disponible en el rango lo siguen bloqueando: solo se reutilizan los devueltos.
+  await assert.rejects(asignarLote(db, { serie: 'S3', numero_desde: 9501, numero_hasta: 9510, cobrador_id: beto.id }), /está usado/);
+  await assert.rejects(asignarLote(db, { serie: 'S3', numero_desde: 9505, numero_hasta: 9508, cobrador_id: beto.id }), /está disponible/);
+
+  // Beto ya usó tickets de un lote con números más altos: los devueltos, más bajos, no son saltos.
+  const alto = await asignarLote(db, { serie: 'S3', numero_desde: 9601, numero_hasta: 9605, cobrador_id: beto.id }, { usuarioId: 1, audit: AUDIT });
+  const segundo = await comerciante(db);
+  await cobro(db, beto.id, segundo.merchant.id, 3, [{ serie: 'S3', numero: 9601 }]);
+
+  // Los devueltos 9506-9510 y los nuevos 9511-9515 pasan a Beto en un lote nuevo.
+  const nuevo = await asignarLote(db, { serie: 'S3', numero_desde: 9506, numero_hasta: 9515, cobrador_id: beto.id }, { usuarioId: 1, audit: AUDIT });
+  assert.equal(nuevo.total, 10);
+  assert.equal(nuevo.disponibles, 10);
+  assert.equal(nuevo.devueltos, 0);
+  assert.equal(nuevo.siguiente, 9506);
+  assert.equal(nuevo.lote_origen_id, lote.id);
+  assert.match(nuevo.observacion, new RegExp(`5 ticket\\(s\\) devuelto\\(s\\) del lote ${lote.id}`));
+  const reusado = await estadoTicket(db, 'S3', 9506);
+  assert.equal(reusado.estado, 'disponible');
+  assert.equal(reusado.motivo, null);
+  const anterior = (await getLotes(db, { cobradorId: ana.id })).find((item) => item.id === lote.id);
+  assert.equal(anterior.total, 5, 'el lote de Ana se queda con los que no se devolvieron');
+  assert.equal(anterior.devueltos, 0);
+
+  // Ya están disponibles en el lote de Beto: no se pueden asignar otra vez.
+  await assert.rejects(asignarLote(db, { serie: 'S3', numero_desde: 9507, numero_hasta: 9508, cobrador_id: ana.id }), /está disponible/);
+
+  const tercero = await comerciante(db);
+  await cobro(db, beto.id, tercero.merchant.id, 3, [{ serie: 'S3', numero: 9506 }]);
+  assert.equal((await estadoTicket(db, 'S3', 9506)).estado, 'usado');
+  const s3 = (await resumenTickets(db, beto.id, hoy())).series.find((item) => item.serie === 'S3');
+  assert.deepEqual(s3.saltos, [], `sin saltos falsos (lote ${alto.id} y lote ${nuevo.id})`);
+
+  const auditoria = await getAuditTrail(db, { entidad: 'ticket_lotes' });
+  assert.ok(auditoria.some((item) => item.detalle.includes(`Lote ${nuevo.id}:`) && item.detalle.includes('vuelven a usarse')));
+});
+
 test('en línea: un ticket por día cobrado y la suma es el monto', async () => {
   const db = await initializeDatabase();
   const cobrador = await nuevoCobrador();

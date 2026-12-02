@@ -4315,7 +4315,9 @@ function tramoDelLote(lote, payload) {
 }
 
 // El administrador entrega un rango de números a un cobrador. Un número existe una sola vez por serie, así
-// que un rango que se cruza con otro lote se rechaza.
+// que un rango que se cruza con otro lote se rechaza, salvo por los tickets devueltos: volvieron a la oficina
+// sin usarse, así que se asignan de nuevo con su mismo número (pasan al lote nuevo como disponibles; la
+// devolución queda en la auditoría). Antes un devuelto quedaba bloqueado para siempre (01/12/2026).
 export async function asignarLote(_db, payload = {}, { usuarioId = null, audit = null } = {}) {
   const serie = String(payload.serie || '').trim().toUpperCase();
   const desde = parseNumeroTicket(payload.numero_desde);
@@ -4330,22 +4332,41 @@ export async function asignarLote(_db, payload = {}, { usuarioId = null, audit =
         throw new ValidationError('Serie de ticket no válida');
       }
       const cobrador = await cobradorParaLote(client, payload.cobrador_id);
-      const cruce = await first(client, 'SELECT numero, lote_id FROM tickets WHERE serie = $1 AND numero BETWEEN $2 AND $3 ORDER BY numero LIMIT 1',
-        [serie, desde, hasta]);
-      if (cruce) throw new ConflictError(`El rango se cruza con el lote ${cruce.lote_id}: el ticket ${textoTicket(serie, cruce.numero)} ya existe`);
+      // FOR UPDATE: dos asignaciones a la vez que toman los mismos devueltos se atienden una tras otra, y la
+      // segunda los ve ya disponibles en el lote de la primera.
+      const existentes = await rows(client, `
+        SELECT id, numero, lote_id, estado FROM tickets WHERE serie = $1 AND numero BETWEEN $2 AND $3
+        ORDER BY numero FOR UPDATE`, [serie, desde, hasta]);
+      const cruce = existentes.find((ticket) => ticket.estado !== 'devuelto');
+      if (cruce) {
+        throw new ConflictError(`El rango se cruza con el lote ${cruce.lote_id}: el ticket ${textoTicket(serie, cruce.numero)} está ${cruce.estado}. Solo los tickets devueltos se pueden volver a asignar`);
+      }
+      const lotesDevueltos = [...new Set(existentes.map((ticket) => Number(ticket.lote_id)))];
+      const deDevueltos = existentes.length
+        ? `Incluye ${existentes.length} ticket(s) devuelto(s) del lote ${lotesDevueltos.join(', ')}`
+        : null;
 
       const creado = await first(client, `
-        INSERT INTO ticket_lotes (serie, numero_desde, numero_hasta, cobrador_id, asignado_por, observacion)
-        VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`, [serie, desde, hasta, cobrador.id, idONull(usuarioId), observacion]);
-      await client.query('INSERT INTO tickets (serie, numero, lote_id) SELECT $1, n, $2 FROM generate_series($3::int, $4::int) AS n',
-        [serie, creado.id, desde, hasta]);
+        INSERT INTO ticket_lotes (serie, numero_desde, numero_hasta, cobrador_id, asignado_por, lote_origen_id, observacion)
+        VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+      [serie, desde, hasta, cobrador.id, idONull(usuarioId), lotesDevueltos.length === 1 ? lotesDevueltos[0] : null,
+        [observacion, deDevueltos].filter(Boolean).join('. ').slice(0, 300) || null]);
+      if (existentes.length) {
+        await client.query(`
+          UPDATE tickets SET lote_id = $2, estado = 'disponible', motivo = NULL, baja_en = NULL, registrado_por = NULL
+          WHERE id = ANY($1::bigint[])`, [existentes.map((ticket) => Number(ticket.id)), creado.id]);
+      }
+      await client.query(`
+        INSERT INTO tickets (serie, numero, lote_id)
+        SELECT $1, n, $2 FROM generate_series($3::int, $4::int) AS n
+        WHERE NOT (n = ANY($5::int[]))`, [serie, creado.id, desde, hasta, existentes.map((ticket) => Number(ticket.numero))]);
       const lote = await getLote(client, creado.id);
       if (audit) {
         await appendAudit(client, {
           ...audit,
           usuarioId: audit.usuarioId ?? usuarioId,
           entidad: 'ticket_lotes',
-          detalle: `Lote ${lote.id}: tickets ${textoTicket(serie, desde)} a ${textoTicket(serie, hasta)} asignados a ${cobrador.nombre}`,
+          detalle: `Lote ${lote.id}: tickets ${textoTicket(serie, desde)} a ${textoTicket(serie, hasta)} asignados a ${cobrador.nombre}${deDevueltos ? ` (${deDevueltos.charAt(0).toLowerCase()}${deDevueltos.slice(1)}, que vuelven a usarse)` : ''}`,
           recursoId: lote.id,
           payloadNuevo: lote
         });
@@ -4401,7 +4422,8 @@ export async function reasignarTickets(_db, loteId, payload = {}, { usuarioId = 
   });
 }
 
-// El cobrador devuelve a la oficina los tickets que no usó: quedan como devueltos y ya no se pueden usar.
+// El cobrador devuelve a la oficina los tickets que no usó: quedan como devueltos y no se pueden usar en un
+// cobro hasta que la oficina los vuelva a asignar en un lote (asignarLote, con su mismo número).
 export async function devolverTickets(_db, loteId, payload = {}, { usuarioId = null, audit = null } = {}) {
   const motivo = String(payload.motivo || '').trim().slice(0, 300);
   if (motivo.length < 5) throw new ValidationError('Indique el motivo de la devolución (al menos 5 caracteres)');
@@ -4527,8 +4549,9 @@ export async function getSeriesTicket(db) {
 }
 
 // Tickets del cobrador en el día (Lima), por serie, y lo que hay que revisar al cerrar la caja:
-//   saltos      números anteriores al último usado que siguen disponibles: puede ser un ticket entregado
-//               sin cobro registrado (o uno que falta anular).
+//   saltos      números anteriores al último usado de su mismo lote que siguen disponibles: puede ser un
+//               ticket entregado sin cobro registrado (o uno que falta anular). Se compara dentro del lote:
+//               un lote de tickets devueltos que se volvieron a asignar trae números bajos que no son saltos.
 //   observados  cobros del día observados por un ticket: repetido, de otro lote, faltante o que no cuadra.
 //   diferencia  lo cobrado con ticket menos lo que valen los tickets usados (debe ser 0).
 export async function resumenTickets(db, cobradorId, fecha) {
@@ -4551,8 +4574,9 @@ export async function resumenTickets(db, cobradorId, fecha) {
   for (const fila of filas) {
     const saltos = fila.ultimo_usado === null ? [] : (await rows(db, `
       SELECT t.numero FROM tickets t JOIN ticket_lotes l ON l.id = t.lote_id
-      WHERE l.cobrador_id = $1 AND t.serie = $2 AND t.estado = 'disponible' AND t.numero < $3
-      ORDER BY t.numero LIMIT 50`, [cobrador, fila.serie, fila.ultimo_usado])).map((item) => Number(item.numero));
+      WHERE l.cobrador_id = $1 AND t.serie = $2 AND t.estado = 'disponible'
+        AND t.numero < (SELECT MAX(u.numero) FROM tickets u WHERE u.lote_id = t.lote_id AND u.estado = 'usado')
+      ORDER BY t.numero LIMIT 50`, [cobrador, fila.serie])).map((item) => Number(item.numero));
     const valor = Number(fila.valor);
     series.push({
       serie: fila.serie,
