@@ -70,3 +70,25 @@
    antes, sin wrap, las notas largas quedaban en una columna angosta de una palabra por línea. */
 .payment-history .payment-row { flex-wrap: wrap; }
 .payment-row .payment-resend { flex-basis: 100%; justify-self: start; width: fit-content; }
+
+/* Puestos que abrieron hoy (26/11/2026): `.payment-form input` da a todo campo ancho completo y relleno, y la
+   casilla quedaba sola en su renglón, lejos del puesto; la nota se pegaba al último puesto. Casilla del tamaño de un
+   dedo junto a su puesto, y la nota en su propio renglón. */
+.payment-form fieldset.zona-del-dia {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 8px 12px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.payment-form fieldset.zona-del-dia legend { padding: 0 4px; color: var(--muted); font-size: 0.85rem; }
+.payment-form fieldset.zona-del-dia label { display: flex; align-items: center; gap: 10px; min-height: 40px; cursor: pointer; }
+.payment-form fieldset.zona-del-dia input[type="checkbox"] {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  accent-color: var(--institucional, #0b5d3b);
+}
+.payment-form fieldset.zona-del-dia small { color: var(--muted); }
