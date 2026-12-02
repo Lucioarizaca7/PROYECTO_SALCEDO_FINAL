@@ -7,6 +7,8 @@
  *                    marcas: { [puestoId]: { asistio, motivo, observacion, enviado, marcadoEn } } }
  */
 
+import { buscarEnPadron } from './jornadaOffline.js';
+
 export const CLAVE_ASISTENCIAS = 'asistencias';
 
 /**
@@ -56,6 +58,29 @@ export function ferialesDelPadron(padron = []) {
     .filter((item) => item.puestoFerialId)
     .sort((a, b) => String(a.codigoPuesto || '~').localeCompare(String(b.codigoPuesto || '~'))
       || String(a.nombresRazonSocial).localeCompare(String(b.nombresRazonSocial)));
+}
+
+export const FILTROS_ASISTENCIA = [
+  { value: 'sin_marcar', label: 'Sin marcar' },
+  { value: 'marcados', label: 'Marcados' },
+  { value: 'todos', label: 'Todos' }
+];
+
+/**
+ * Lo que muestra el panel de asistencia (01/12/2026: con la lista entera, en una feria llena costaba ubicar
+ * a quien se está cobrando).
+ *   actual  el comerciante abierto en el cobro (actualId), si cobra por día: se muestra aparte, arriba.
+ *   lista   el resto, filtrado por la búsqueda (nombre, DNI/RUC, código o puesto, como el buscador del cobro)
+ *           y por la marca: 'sin_marcar', 'marcados' o 'todos'.
+ */
+export function listaDeAsistencia(feriales = [], marcas = {}, { consulta = '', filtro = 'todos', actualId = null } = {}) {
+  const marcado = (ferial) => Boolean(marcas[String(ferial.puestoFerialId)]);
+  const pasa = (ferial) => (filtro === 'sin_marcar' ? !marcado(ferial) : filtro === 'marcados' ? marcado(ferial) : true);
+  const actual = actualId === null || actualId === undefined || actualId === ''
+    ? null
+    : feriales.find((ferial) => String(ferial.id) === String(actualId)) || null;
+  const encontrados = String(consulta || '').trim() ? buscarEnPadron(feriales, consulta, feriales.length) : feriales;
+  return { actual, lista: encontrados.filter((ferial) => ferial !== actual && pasa(ferial)) };
 }
 
 /**

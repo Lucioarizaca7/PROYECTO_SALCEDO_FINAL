@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { aplicarMarca, estadoDelDia, ferialesDelPadron, marcarEnviadas, marcasPendientes, observacionQueSeConserva, marcadosDeLaLista, puestosSinMarcar, zonaDelDiaEditable } from '../src/services/asistenciaOffline.js';
+import { aplicarMarca, estadoDelDia, ferialesDelPadron, listaDeAsistencia, marcarEnviadas, marcasPendientes, observacionQueSeConserva, marcadosDeLaLista, puestosSinMarcar, zonaDelDiaEditable } from '../src/services/asistenciaOffline.js';
 import { normalizarComerciante } from '../src/services/jornadaOffline.js';
 
 test('la zona de hoy no se ofrece a quien está marcado «Faltó» (no se le cobra el día sin querer)', () => {
@@ -34,6 +34,26 @@ const padron = [
 
 test('lista a quienes cobran por día con puesto, ordenados por puesto', () => {
   assert.deepEqual(ferialesDelPadron(padron).map((item) => item.puestoFerialId), [11, 12, 13]);
+});
+
+// 01/12/2026: con la lista entera, en una feria llena costaba ubicar a quien se está cobrando.
+test('la asistencia se busca por nombre o puesto, se filtra por marca y aparta a quien se está cobrando', () => {
+  const feriales = ferialesDelPadron(padron);
+  const marcas = { 11: { asistio: true } };
+  const nombres = ({ lista }) => lista.map((item) => item.nombresRazonSocial);
+  assert.deepEqual(nombres(listaDeAsistencia(feriales, marcas)), ['Ana Ferial', 'Zoila Ferial', 'Permanente Por Día']);
+  assert.deepEqual(nombres(listaDeAsistencia(feriales, marcas, { consulta: 'zoila' })), ['Zoila Ferial']);
+  assert.deepEqual(nombres(listaDeAsistencia(feriales, marcas, { consulta: 'zap-03' })), ['Permanente Por Día']);
+  assert.deepEqual(nombres(listaDeAsistencia(feriales, marcas, { consulta: 'nadie' })), []);
+  assert.deepEqual(nombres(listaDeAsistencia(feriales, marcas, { filtro: 'sin_marcar' })), ['Zoila Ferial', 'Permanente Por Día']);
+  assert.deepEqual(nombres(listaDeAsistencia(feriales, marcas, { filtro: 'marcados' })), ['Ana Ferial']);
+
+  // El que se está cobrando (id del comerciante) sale aparte; uno que no cobra por día no aparece.
+  const cobrando = listaDeAsistencia(feriales, marcas, { actualId: 1 });
+  assert.equal(cobrando.actual.nombresRazonSocial, 'Zoila Ferial');
+  assert.ok(!nombres(cobrando).includes('Zoila Ferial'));
+  assert.equal(listaDeAsistencia(feriales, marcas, { actualId: 4 }).actual, null);
+  assert.equal(listaDeAsistencia(feriales, marcas, { actualId: null }).actual, null);
 });
 
 test('otro día empieza vacío, pero lo de ayer que no subió se sigue enviando con su fecha', () => {

@@ -1,5 +1,6 @@
 import { useSisrec } from '../app/SisrecContext';
-import { AsistenciaFerialPanel } from '../features/offline/AsistenciaFerialPanel';
+import { AsistenciaDelCobro, AsistenciaFerialPanel } from '../features/offline/AsistenciaFerialPanel';
+import { useAsistenciaFerial } from '../features/offline/useAsistenciaFerial';
 import { FieldWorkPanel } from '../features/offline/FieldWorkPanel';
 import { QrScanner } from '../features/payments/QrScanner';
 import { imprimirReciboEnNavegador, lineasRecibo, shareViaWhatsApp } from '../features/payments/recibo';
@@ -169,6 +170,8 @@ export function PagosPage() {
   const { isOnline, jornada, offlineQueue, cobros } = useSisrec();
   const pagos = usePagos();
   const { form, setForm, merchant, balance, suggestion } = pagos;
+  // Una sola asistencia para el formulario del cobro y el panel del día: marcar en uno se ve en el otro.
+  const asistencia = useAsistenciaFerial({ isOnline, jornadaMeta: jornada.meta });
 
   return (
     <section className="page">
@@ -193,6 +196,7 @@ export function PagosPage() {
             <button className="secondary-button qr-open-button" type="button" onClick={() => pagos.setShowQrScanner(true)} aria-label="Escanear código QR">▦ <span>Escanear QR</span></button>
           </div>
           {merchant && <div className="merchant-summary"><strong>{merchant.nombre}</strong><span>{merchant.dni_ruc} · {merchant.rubro} · {merchant.zona}</span>{merchant.codigo && <span>Código: {merchant.codigo}</span>}{merchant.codigo_puesto && <span>Puesto: {merchant.codigo_puesto}</span>}</div>}
+          {merchant && <AsistenciaDelCobro asistencia={asistencia} comercianteId={merchant.id} />}
           {merchant && balance && (
             <div className="panel express-card">
               <div className="express-head">
@@ -226,7 +230,7 @@ export function PagosPage() {
         </form>
         <div className="payment-side">
           <FieldWorkPanel isOnline={isOnline} jornada={jornada} queue={offlineQueue} />
-          <AsistenciaFerialPanel isOnline={isOnline} jornada={jornada} />
+          <AsistenciaFerialPanel isOnline={isOnline} jornada={jornada} asistencia={asistencia} />
           <RecentPayments cobros={cobros} puedeAnular={pagos.puedeAnular} onAnular={pagos.anularCobro} onEnviarRecibo={pagos.enviarRecibo} />
         </div>
       </div>

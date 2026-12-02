@@ -9,7 +9,14 @@
   position: relative;
 }
 
-.grafico-lienzo { position: relative; }
+/* El SVG escala con su ancho (viewBox 640): en un panel ancho crecía sin tope (texto de ~25 px, columnas de
+   600 px de alto). Se limita el ancho del lienzo; el detalle (tooltip) va en % del lienzo y sigue alineado. */
+.grafico-lienzo { position: relative; max-width: 880px; margin-inline: auto; }
+/* En celular el viewBox se achica a ~0,5: el texto en unidades del SVG se agranda para quedar en ~10 px reales. */
+@media (max-width: 640px) {
+  .grafico-eje { font-size: 19px; }
+  .grafico-valor { font-size: 20px; }
+}
 .grafico-lienzo svg { display: block; width: 100%; height: auto; overflow: visible; }
 .grafico-grilla { stroke: var(--grafico-grilla); stroke-width: 1; }
 .grafico-base { stroke: var(--borde-fuerte, #b9b2a5); stroke-width: 1; }
@@ -89,7 +96,9 @@
 .grafico-leyenda strong { font-variant-numeric: tabular-nums; }
 .grafico-leyenda small { color: var(--grafico-texto-2); text-align: right; font-variant-numeric: tabular-nums; }
 
-.grafico-tabla { margin-top: 10px; font-size: 13px; }
+/* En celular la tabla de «Ver datos» (4 columnas) medía ~425 px y la tarjeta la recortaba: se desplaza dentro de
+   su recuadro en vez de cortarse (auditoría del 01/12/2026). */
+.grafico-tabla { margin-top: 10px; font-size: 13px; max-width: 100%; overflow-x: auto; }
 .grafico-tabla summary { width: max-content; color: var(--celeste, #0a6e9c); cursor: pointer; }
 .grafico-tabla table { width: 100%; margin-top: 8px; border-collapse: collapse; }
 .grafico-tabla th, .grafico-tabla td { padding: 6px 8px; border-bottom: 1px solid var(--grafico-grilla); text-align: left; }
