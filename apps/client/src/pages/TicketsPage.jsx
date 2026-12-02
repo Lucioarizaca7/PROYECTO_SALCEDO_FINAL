@@ -20,6 +20,7 @@ export function TicketsPage() {
       {tickets.puedeEditar && (
         <form className="panel merchant-form" onSubmit={tickets.asignar}>
           <div className="panel-title">Asignar un lote</div>
+          <div className="panel-subtitle">Los tickets devueltos se pueden volver a asignar: escribe su mismo rango de números.</div>
           <div className="merchant-form-grid">
             <label>
               <span>Serie</span>

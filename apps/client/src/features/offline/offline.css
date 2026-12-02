@@ -238,3 +238,24 @@
 
 /* Mensaje del servidor al sincronizar (en revisión, repetido). */
 .field-queue-note { color: var(--civic-muted, #5C6577); font-size: 12px; overflow-wrap: anywhere; }
+
+/* Asistencia del comerciante que se está cobrando, dentro del formulario del cobro (01/12/2026). */
+.asistencia-del-cobro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--civic-blue, #0B5D3B);
+  background: var(--civic-surface, #F3F6F4);
+}
+.asistencia-del-cobro > div:first-child { display: grid; gap: 2px; min-width: 0; }
+.asistencia-del-cobro span { font-size: 0.84rem; color: var(--civic-muted, #3F5247); }
+.asistencia-del-cobro-botones { display: flex; gap: 8px; }
+
+/* Búsqueda y filtros del panel de asistencia: ubicar a alguien en una feria llena. */
+.asistencia-busqueda { display: grid; gap: 8px; }
+.asistencia-busqueda input { width: 100%; min-width: 0; }
+.asistencia-filtros { display: flex; flex-wrap: wrap; gap: 6px; }
