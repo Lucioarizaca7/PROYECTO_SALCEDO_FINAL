@@ -16,6 +16,7 @@ function ClaveNueva({ usuario, ocupado, onGuardar, onCancelar }) {
 
   return (
     <form className="usuario-clave" onSubmit={guardar}>
+      <input type="text" name="username" autoComplete="username" value={usuario.email || ''} readOnly hidden />
       <input type="password" required minLength={MIN_CLAVE} autoComplete="new-password" placeholder={`Clave nueva (mín. ${MIN_CLAVE})`} aria-label={`Clave nueva de ${usuario.nombre}`} value={clave} onChange={(event) => setClave(event.target.value)} />
       <input type="password" required minLength={MIN_CLAVE} autoComplete="new-password" placeholder="Repita la clave" aria-label="Repita la clave" value={confirmacion} onChange={(event) => setConfirmacion(event.target.value)} />
       {!coinciden && confirmacion && <span className="usuario-clave-aviso">No coinciden</span>}

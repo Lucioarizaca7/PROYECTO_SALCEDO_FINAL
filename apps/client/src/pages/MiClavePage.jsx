@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSisrec } from '../app/SisrecContext';
 import { MIN_CLAVE } from '../hooks/useUsuarios';
 import { apiBase, authFetch, leerJson } from '../services/session';
 
@@ -7,6 +8,7 @@ const VACIO = { actual: '', nueva: '', confirmacion: '' };
 // Mi clave: cada persona del personal cambia su propia clave, por ejemplo la que le entregó el super_admin.
 // No es obligatorio (decisión del 13/11/2026). El servidor pide la actual y cierra sus otras sesiones.
 export function MiClavePage() {
+  const { user } = useSisrec();
   const [form, setForm] = useState(VACIO);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -55,6 +57,8 @@ export function MiClavePage() {
 
       <div className="panel detail-card mi-clave">
         <form className="merchant-form" onSubmit={guardar}>
+          {/* De quién es la clave, para el navegador y el gestor de claves (oculto; aviso de Chrome en la auditoría). */}
+          <input type="text" name="username" autoComplete="username" value={user?.email || ''} readOnly hidden />
           <div className="merchant-form-grid">
             <input required type="password" autoComplete="current-password" placeholder="Clave actual" aria-label="Clave actual" value={form.actual} onChange={campo('actual')} />
             <input required type="password" minLength={MIN_CLAVE} autoComplete="new-password" placeholder={`Clave nueva (mín. ${MIN_CLAVE} caracteres)`} aria-label="Clave nueva" value={form.nueva} onChange={campo('nueva')} />
