@@ -2580,7 +2580,9 @@ tbody td {
   .dashboard-grid,
   .lower-grid,
   .page-grid {
-    grid-template-columns: 1fr;
+    /* minmax(0, 1fr) y no 1fr: con 1fr la columna crecía al ancho mínimo de su contenido (la tabla de «Ver datos»
+       de un gráfico) y en celular el panel se salía de la pantalla y quedaba cortado (auditoría del 01/12/2026). */
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .app-shell {

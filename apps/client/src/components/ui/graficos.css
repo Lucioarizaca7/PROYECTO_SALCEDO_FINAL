@@ -96,7 +96,9 @@
 .grafico-leyenda strong { font-variant-numeric: tabular-nums; }
 .grafico-leyenda small { color: var(--grafico-texto-2); text-align: right; font-variant-numeric: tabular-nums; }
 
-.grafico-tabla { margin-top: 10px; font-size: 13px; }
+/* En celular la tabla de «Ver datos» (4 columnas) medía ~425 px y la tarjeta la recortaba: se desplaza dentro de
+   su recuadro en vez de cortarse (auditoría del 01/12/2026). */
+.grafico-tabla { margin-top: 10px; font-size: 13px; max-width: 100%; overflow-x: auto; }
 .grafico-tabla summary { width: max-content; color: var(--celeste, #0a6e9c); cursor: pointer; }
 .grafico-tabla table { width: 100%; margin-top: 8px; border-collapse: collapse; }
 .grafico-tabla th, .grafico-tabla td { padding: 6px 8px; border-bottom: 1px solid var(--grafico-grilla); text-align: left; }
