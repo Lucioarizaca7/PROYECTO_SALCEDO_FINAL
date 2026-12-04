@@ -16,6 +16,10 @@ Desarrollar una plataforma de gestión municipal para apoyar:
 - la trazabilidad de cobros y auditoría,
 - y la operación en condiciones de conectividad intermitente.
 
+## Equipo del proyecto
+
+Rosmery Carreon Humpiri estuvo a cargo del diseño del sistema y sus prototipos, del mapa de sitios y del panel de control con reportes y auditoría. Lucio y Rosmery compartieron el desarrollo del padrón de comerciantes, el cobro rápido y el trabajo sin conexión. [Ver las 18 actividades y sus responsables](docs/aportes-del-equipo.md).
+
 ## Enfoque técnico y normativo
 
 El proyecto incorpora una lógica de inteligencia operativa orientada a la priorización de intervención fiscal, no a la evaluación de solvencia crediticia. En este contexto, la analítica se utiliza como herramienta de apoyo para la planificación y fiscalización tributaria, respetando la finalidad administrativa y la normativa de protección de datos personales.
