@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useSisrec } from '../app/SisrecContext';
 import { AsistenciaDelCobro, AsistenciaFerialPanel } from '../features/offline/AsistenciaFerialPanel';
 import { useAsistenciaFerial } from '../features/offline/useAsistenciaFerial';
@@ -217,6 +218,12 @@ export function PagosPage() {
           <UnpaidMonths balance={balance} onSelect={pagos.elegirPeriodo} />
           <DebtBreakdown balance={balance} />
           <div className="step-label">03 · Confirmar cobro</div>
+          {/* Sin puesto no hay dónde marcar el día: el servidor rechazaba el cobro y parecía uno ya hecho (07/12/2026). */}
+          {pagos.sinPuesto && (
+            <div className="form-error" role="alert">
+              {merchant.nombre} no tiene puesto: no se le puede cobrar el día. Asígnele uno en <Link to="/sitios">Sitios de venta</Link> y vuelva a buscarlo.
+            </div>
+          )}
           {pagos.puestosDia.length > 0 && <PuestosDelDia pagos={pagos} />}
           {pagos.muestraZonaDia && <ZonaDelDia pagos={pagos} merchant={merchant} />}
           {pagos.usaTickets && <TicketsDelCobro pagos={pagos} />}
@@ -225,7 +232,7 @@ export function PagosPage() {
           </div>
           <input placeholder="Observaciones (opcional)" maxLength={500} value={form.observaciones} onChange={(event) => setForm({ ...form, observaciones: event.target.value })} />
           {pagos.message && <div className="form-message">{pagos.message}</div>}
-          <button className="primary-button payment-submit" disabled={!merchant || !balance || (balance.saldo <= 0 && !pagos.cobraHoy)} type="submit">Confirmar y emitir comprobante</button>
+          <button className="primary-button payment-submit" disabled={!merchant || !balance || pagos.sinPuesto || (balance.saldo <= 0 && !pagos.cobraHoy)} type="submit">Confirmar y emitir comprobante</button>
           {pagos.receipt && <ReceiptCard receipt={pagos.receipt} />}
         </form>
         <div className="payment-side">

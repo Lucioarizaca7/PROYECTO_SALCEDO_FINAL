@@ -69,3 +69,14 @@ export function pagadoTrasCobro(balance, cobro) {
   const montoPagado = Number((Number(balance.monto_pagado || 0) + Number(cobro?.monto || 0)).toFixed(2));
   return { ...balance, saldo, monto_pagado: montoPagado, estado: saldo > 0 ? 'pendiente' : 'pagado' };
 }
+
+/**
+ * Sin puesto no se le puede cobrar el día (07/12/2026): el cobro marca la asistencia en su puesto y, sin ninguno,
+ * su saldo queda en 0 y el servidor rechaza el cobro. Solo con datos del servidor (sin señal el paquete de la
+ * jornada puede no traer los puestos, y el cobro entra observado) y solo si no hay deuda que pagar.
+ */
+export function sinPuestoParaCobrar(balance, cobraHoy) {
+  if (!cobraHoy || !balance || balance.offline || Number(balance.saldo || 0) > 0) return false;
+  const puestos = balance.puestos_del_dia?.puestos;
+  return Array.isArray(puestos) && puestos.length === 0;
+}

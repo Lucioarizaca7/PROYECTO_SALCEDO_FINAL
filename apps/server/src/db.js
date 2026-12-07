@@ -3571,6 +3571,10 @@ const MAX_CONCEPTO_COBRO = 200;
 const MAX_NOTA_COBRO = 500;
 const MAX_MOTIVO_ANULACION = 300;
 
+async function tienePuestoActivo(db, comercianteId) {
+  return Boolean(await first(db, `SELECT 1 AS ok FROM puestos WHERE comerciante_id = $1 AND estado <> 'inactivo' LIMIT 1`, [comercianteId]));
+}
+
 export async function registrarCobro(db, payload, { audit = null, allowExcess = false } = {}) {
   if (typeof db?.release !== 'function') {
     return withTransaction((client) => registrarCobro(client, payload, { audit, allowExcess }));
@@ -3675,6 +3679,12 @@ export async function registrarCobro(db, payload, { audit = null, allowExcess = 
   let observacion = null;
   let tarifaId = liquidation.tarifa?.id;
   if (monto > liquidation.saldo) {
+    // Sin puesto no hay dónde marcar el día (marcarDiaCobrado): su saldo queda en 0 y el cobro se rechazaba con
+    // «excede el saldo de S/ 0.00», que se leía como un cobro ya hecho (07/12/2026). Se dice qué falta.
+    const cobraHoySinSaldo = liquidation.saldo <= 0 && liquidation.periodo === todayInLima(clientDate).slice(0, 7);
+    if (!allowExcess && cobraHoySinSaldo && !(await tienePuestoActivo(db, comercianteId))) {
+      throw new ValidationError(`${liquidation.comerciante?.nombre || 'El comerciante'} no tiene puesto: asígnele uno en Sitios de venta para cobrarle el día`);
+    }
     if (!allowExcess) throw new ValidationError(`El monto excede el saldo pendiente de S/ ${liquidation.saldo.toFixed(2)}`);
     observacion = liquidation.sin_tarifa
       ? 'Cobro offline de un comerciante cuya zona no tiene precio por día: póngalo en Zonas y tarifas'

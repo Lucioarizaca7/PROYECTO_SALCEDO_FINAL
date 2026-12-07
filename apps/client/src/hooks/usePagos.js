@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useSisrec } from '../app/SisrecContext';
-import { faltaZonaDelDia, montoDePuestos, pagadoTrasCobro, puestosParaElegir, requeridosConPuestos } from '../lib/cobroDelDia';
+import { faltaZonaDelDia, montoDePuestos, pagadoTrasCobro, puestosParaElegir, requeridosConPuestos, sinPuestoParaCobrar } from '../lib/cobroDelDia';
 import { formatPEN } from '../lib/formato';
 import { createReceiptHash } from '../features/payments/recibo';
 import { enviarReciboOficial } from '../features/payments/reciboOficial';
@@ -84,6 +84,7 @@ export function usePagos() {
   const precioDePuesto = (puesto) => montoDiaEnZona(tarifasDia, puesto.zona_id) ?? (zonas.find((zona) => String(zona.id) === String(puesto.zona_id))?.precio_dia ?? null);
   // RN-05: un puesto sin zona confirmada pide la zona de hoy.
   const faltaZona = faltaZonaDelDia(balance?.puestos_del_dia, { elegidos: puestosDia.length ? puestosElegidos : null, zonaDia, cobraHoy: muestraZonaDia });
+  const sinPuesto = sinPuestoParaCobrar(balance, muestraZonaDia);
 
   useEffect(() => {
     const serieZona = zonaElegida ? serieDeValor(tickets.estado, montoDiaEnZona(tarifasDia, zonaElegida.id) ?? zonaElegida.precio_dia) : null;
@@ -377,6 +378,7 @@ export function usePagos() {
   const submit = async (event) => {
     event.preventDefault();
     setMessage('');
+    if (sinPuesto) return setMessage(`${merchant?.nombre || 'Este comerciante'} no tiene puesto: asígnele uno en Sitios de venta para cobrarle el día.`);
     if (usaTickets && entrega.faltan.length) {
       return setMessage(`No te quedan tickets suficientes: faltan ${entrega.faltan.map((item) => `${item.faltan} de la serie ${item.serie}`).join(' y ')}. Pide un lote a la oficina.`);
     }
@@ -545,7 +547,7 @@ export function usePagos() {
     findMerchant, scanQr, applySuggestion, submit, elegirPeriodo,
     tickets, usaTickets, requeridos, entrega, cambiarTickets, anularTicket,
     zonas, zonaDia, setZonaDia, muestraZonaDia,
-    puestosDia, puestosElegidos, alternarPuesto, faltaZona,
+    puestosDia, puestosElegidos, alternarPuesto, faltaZona, sinPuesto,
     // Quien paga por día cobrado se puede cobrar en el mes en curso aunque el día no esté marcado: el cobro lo
     // marca y el servidor valida el monto (12/11/2026). Antes "Confirmar" quedaba deshabilitado con saldo 0.
     cobraHoy: muestraZonaDia
