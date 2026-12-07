@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { faltaZonaDelDia, montoDePuestos, puestosParaElegir, pagadoTrasCobro, requeridosConPuestos } from '../src/lib/cobroDelDia.js';
+import { faltaZonaDelDia, montoDePuestos, puestosParaElegir, pagadoTrasCobro, requeridosConPuestos, sinPuestoParaCobrar } from '../src/lib/cobroDelDia.js';
 
 const puestos = [
   { id: 1, codigo: 'A-01', zona_id: 10, zona_por_confirmar: false },
@@ -66,4 +66,14 @@ test('después de un cobro en línea «Pagado» suma lo cobrado y el saldo es el
   assert.equal(parcial.saldo, 3);
   assert.equal(parcial.estado, 'pendiente');
   assert.equal(antes.monto_pagado, 0, 'no modifica la liquidación anterior');
+});
+
+test('sin puesto no se puede cobrar el día; con deuda o sin señal, sí', () => {
+  const sinPuestos = { saldo: 0, puestos_del_dia: { puestos: [], marcado_hoy: false } };
+  assert.equal(sinPuestoParaCobrar(sinPuestos, true), true);
+  assert.equal(sinPuestoParaCobrar(sinPuestos, false), false, 'pagando un mes anterior no se marca el día');
+  assert.equal(sinPuestoParaCobrar({ ...sinPuestos, saldo: 6 }, true), false, 'la deuda de antes se puede pagar');
+  assert.equal(sinPuestoParaCobrar({ ...sinPuestos, offline: true }, true), false, 'sin señal el cobro entra observado');
+  assert.equal(sinPuestoParaCobrar({ saldo: 0 }, true), false, 'sin datos de puestos no se bloquea');
+  assert.equal(sinPuestoParaCobrar({ saldo: 0, puestos_del_dia: { puestos } }, true), false);
 });

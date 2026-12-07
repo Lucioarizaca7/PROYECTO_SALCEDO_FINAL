@@ -182,6 +182,14 @@ test('el cobro marca el día: no hace falta marcar antes de cobrar, ni con seña
   await marcarAsistencias(db, { puesto_id: ausente.puesto.id, motivo: 'no_salio' }, { usuarioId: 2 });
   await assert.rejects(() => registrarCobro(db, { comerciante_id: ausente.comerciante.id, cobrador_id: 2, monto: 3, metodo_pago: 'efectivo' }), /excede el saldo/);
 
+  // Sin puesto no hay dónde marcar el día: el rechazo dice qué falta (07/12/2026; antes «excede el saldo de S/ 0.00»).
+  const sinPuesto = await insertComerciante(db, {
+    dni_ruc: String(documento += 1), nombre: `Sin puesto ${documento}`, rubro_id: await rubroId(db, 'otros'), zona_id: asfaltada.id,
+    tipo_comerciante: 'ferial', estado: 'activo', usuario_creador: 1
+  });
+  await assert.rejects(() => registrarCobro(db, { comerciante_id: sinPuesto.id, cobrador_id: 2, monto: 3, metodo_pago: 'efectivo' }), /no tiene puesto: asígnele uno/);
+  assert.equal((await db.query('SELECT count(*)::int AS n FROM transacciones WHERE comerciante_id = $1', [sinPuesto.id])).rows[0].n, 0);
+
   // Pagar un mes anterior no marca el día de hoy; un cobro rechazado tampoco deja marca.
   const deuda = await comercianteConPuesto(db, { rubro: 'otros', zonaId: asfaltada.id });
   await marcar(db, deuda.puesto, ['2026-09-06']);
