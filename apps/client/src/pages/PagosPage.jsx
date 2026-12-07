@@ -224,15 +224,17 @@ export function PagosPage() {
               {merchant.nombre} no tiene puesto: no se le puede cobrar el día. Asígnele uno en <Link to="/sitios">Sitios de venta</Link> y vuelva a buscarlo.
             </div>
           )}
+          {/* Hoy ya pagado (o marcado «no salió»): volver a cobrar lo rechaza el servidor (07/12/2026). */}
+          {pagos.hoyCerrado && <div className="form-message" role="status">{pagos.textoHoyCerrado}</div>}
           {pagos.puestosDia.length > 0 && <PuestosDelDia pagos={pagos} />}
-          {pagos.muestraZonaDia && <ZonaDelDia pagos={pagos} merchant={merchant} />}
-          {pagos.usaTickets && <TicketsDelCobro pagos={pagos} />}
+          {pagos.muestraZonaDia && !pagos.hoyCerrado && !pagos.sinPuesto && <ZonaDelDia pagos={pagos} merchant={merchant} />}
+          {pagos.usaTickets && !pagos.hoyCerrado && !pagos.sinPuesto && <TicketsDelCobro pagos={pagos} />}
           <div className="payment-fields">
             <input required min="0.01" max={pagos.cobraHoy ? undefined : balance?.saldo || undefined} step="0.01" type="number" placeholder="Monto a cobrar" aria-label="Monto a cobrar" readOnly={pagos.usaTickets} title={pagos.usaTickets ? 'El monto es lo que valen los tickets a entregar' : undefined} value={form.monto} onChange={(event) => setForm({ ...form, monto: event.target.value })} />
           </div>
           <input placeholder="Observaciones (opcional)" maxLength={500} value={form.observaciones} onChange={(event) => setForm({ ...form, observaciones: event.target.value })} />
           {pagos.message && <div className="form-message">{pagos.message}</div>}
-          <button className="primary-button payment-submit" disabled={!merchant || !balance || pagos.sinPuesto || (balance.saldo <= 0 && !pagos.cobraHoy)} type="submit">Confirmar y emitir comprobante</button>
+          <button className="primary-button payment-submit" disabled={!merchant || !balance || pagos.sinPuesto || Boolean(pagos.hoyCerrado) || (balance.saldo <= 0 && !pagos.cobraHoy)} type="submit">Confirmar y emitir comprobante</button>
           {pagos.receipt && <ReceiptCard receipt={pagos.receipt} />}
         </form>
         <div className="payment-side">

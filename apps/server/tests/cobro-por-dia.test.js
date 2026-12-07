@@ -165,6 +165,8 @@ test('el cobro marca el día: no hace falta marcar antes de cobrar, ni con seña
   const enLinea = await comercianteConPuesto(db, { rubro: 'comida', zonaId: asfaltada.id });
   const cobro = await registrarCobro(db, { comerciante_id: enLinea.comerciante.id, cobrador_id: 2, monto: 3, metodo_pago: 'efectivo' });
   assert.equal(cobro.saldo_restante, 0);
+  // Cobrarle otra vez el mismo día dice que ya pagó (07/12/2026; antes «excede el saldo de S/ 0.00»).
+  await assert.rejects(() => registrarCobro(db, { comerciante_id: enLinea.comerciante.id, cobrador_id: 2, monto: 3, metodo_pago: 'efectivo' }), /ya pagó su día de hoy/);
   assert.deepEqual((await marcasDe(enLinea.puesto)).map((item) => [item.marca, item.fuente]), [['P', 'cobro']]);
   // La marca de la app del mismo día no se duplica: la de la app ya existe y el cobro no la toca.
   await marcarAsistencias(db, { puesto_id: enLinea.puesto.id, asistio: true, motivo: 'no_vendio' }, { usuarioId: 2 });
@@ -180,7 +182,7 @@ test('el cobro marca el día: no hace falta marcar antes de cobrar, ni con seña
   // Si el cobrador marcó "no salió", el cobro no la pisa.
   const ausente = await comercianteConPuesto(db, { rubro: 'otros', zonaId: asfaltada.id });
   await marcarAsistencias(db, { puesto_id: ausente.puesto.id, motivo: 'no_salio' }, { usuarioId: 2 });
-  await assert.rejects(() => registrarCobro(db, { comerciante_id: ausente.comerciante.id, cobrador_id: 2, monto: 3, metodo_pago: 'efectivo' }), /excede el saldo/);
+  await assert.rejects(() => registrarCobro(db, { comerciante_id: ausente.comerciante.id, cobrador_id: 2, monto: 3, metodo_pago: 'efectivo' }), /marcado hoy como que no salió/);
 
   // Sin puesto no hay dónde marcar el día: el rechazo dice qué falta (07/12/2026; antes «excede el saldo de S/ 0.00»).
   const sinPuesto = await insertComerciante(db, {

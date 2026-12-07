@@ -3685,6 +3685,14 @@ export async function registrarCobro(db, payload, { audit = null, allowExcess = 
     if (!allowExcess && cobraHoySinSaldo && !(await tienePuestoActivo(db, comercianteId))) {
       throw new ValidationError(`${liquidation.comerciante?.nombre || 'El comerciante'} no tiene puesto: asígnele uno en Sitios de venta para cobrarle el día`);
     }
+    // Hoy ya marcado y sin saldo: ya pagó su día o está marcado «no salió». Antes «excede el saldo de S/ 0.00».
+    if (!allowExcess && cobraHoySinSaldo) {
+      const hoy = await first(db, `
+        SELECT bool_or(asistio) AS asistio FROM asistencias_feriales
+        WHERE comerciante_id = $1 AND fecha = $2::date AND sesion = ''`, [comercianteId, todayInLima(clientDate)]);
+      if (hoy?.asistio === true) throw new ValidationError(`${liquidation.comerciante?.nombre || 'El comerciante'} ya pagó su día de hoy: no hay nada más que cobrarle`);
+      if (hoy?.asistio === false) throw new ValidationError(`${liquidation.comerciante?.nombre || 'El comerciante'} está marcado hoy como que no salió: ese día no se cobra`);
+    }
     if (!allowExcess) throw new ValidationError(`El monto excede el saldo pendiente de S/ ${liquidation.saldo.toFixed(2)}`);
     observacion = liquidation.sin_tarifa
       ? 'Cobro offline de un comerciante cuya zona no tiene precio por día: póngalo en Zonas y tarifas'
