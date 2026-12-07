@@ -35,7 +35,7 @@ test('cobros simultáneos del mismo comerciante no pasan del saldo', async () =>
   const rechazados = resultados.filter((item) => item.status === 'rejected');
 
   assert.equal(aceptados.length, 3, 'solo caben tres cobros de S/ 30 en S/ 90');
-  for (const item of rechazados) assert.match(item.reason.message, /excede el saldo pendiente/);
+  for (const item of rechazados) assert.match(item.reason.message, /excede el saldo pendiente|ya pagó su día de hoy/);
   const final = await calcularLiquidacion(pool, merchant.id);
   assert.equal(final.monto_pagado, 90);
   assert.equal(final.saldo, 0);

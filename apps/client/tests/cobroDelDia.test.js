@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { faltaZonaDelDia, montoDePuestos, puestosParaElegir, pagadoTrasCobro, requeridosConPuestos, sinPuestoParaCobrar } from '../src/lib/cobroDelDia.js';
+import { faltaZonaDelDia, montoDePuestos, puestosParaElegir, pagadoTrasCobro, requeridosConPuestos, sinPuestoParaCobrar, diaDeHoyCerrado } from '../src/lib/cobroDelDia.js';
 
 const puestos = [
   { id: 1, codigo: 'A-01', zona_id: 10, zona_por_confirmar: false },
@@ -76,4 +76,15 @@ test('sin puesto no se puede cobrar el día; con deuda o sin señal, sí', () =>
   assert.equal(sinPuestoParaCobrar({ ...sinPuestos, offline: true }, true), false, 'sin señal el cobro entra observado');
   assert.equal(sinPuestoParaCobrar({ saldo: 0 }, true), false, 'sin datos de puestos no se bloquea');
   assert.equal(sinPuestoParaCobrar({ saldo: 0, puestos_del_dia: { puestos } }, true), false);
+});
+
+test('el día de hoy ya pagado o marcado sin cobro no se vuelve a cobrar', () => {
+  const hoy = '2026-12-07';
+  const pagado = { saldo: 0, dias_cobrados: [{ fecha: hoy, puesto_id: 1, monto: 3 }], puestos_del_dia: { puestos, marcado_hoy: true } };
+  assert.equal(diaDeHoyCerrado(pagado, true, hoy), 'pagado');
+  assert.equal(diaDeHoyCerrado({ ...pagado, dias_cobrados: [] }, true, hoy), 'sin_cobro', 'marcado «no salió»');
+  assert.equal(diaDeHoyCerrado({ ...pagado, saldo: 3 }, true, hoy), null, 'con saldo se cobra');
+  assert.equal(diaDeHoyCerrado({ ...pagado, puestos_del_dia: { puestos, marcado_hoy: false } }, true, hoy), null, 'sin marca el cobro marca el día');
+  assert.equal(diaDeHoyCerrado({ ...pagado, offline: true }, true, hoy), null, 'sin señal no se bloquea');
+  assert.equal(diaDeHoyCerrado(pagado, false, hoy), null, 'pagando un mes anterior');
 });

@@ -80,3 +80,16 @@ export function sinPuestoParaCobrar(balance, cobraHoy) {
   const puestos = balance.puestos_del_dia?.puestos;
   return Array.isArray(puestos) && puestos.length === 0;
 }
+
+/**
+ * El día de hoy ya está cerrado (07/12/2026): hoy está marcado y no queda saldo. Volver a cobrar lo rechaza el
+ * servidor («excede el saldo de S/ 0.00»), y la pantalla sugería otra vez el día como si se debiera.
+ * Devuelve 'pagado' si hoy es día cobrado y ya se pagó, 'sin_cobro' si la marca de hoy no genera deuda (no salió),
+ * o null si todavía se puede cobrar. Solo con datos del servidor: sin señal manda la marca de este celular.
+ */
+export function diaDeHoyCerrado(balance, cobraHoy, hoy) {
+  if (!cobraHoy || !balance || balance.offline || Number(balance.saldo || 0) > 0) return null;
+  if (!balance.puestos_del_dia?.marcado_hoy) return null;
+  const dias = Array.isArray(balance.dias_cobrados) ? balance.dias_cobrados : [];
+  return dias.some((dia) => String(dia.fecha).slice(0, 10) === hoy) ? 'pagado' : 'sin_cobro';
+}
